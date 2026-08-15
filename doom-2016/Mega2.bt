@@ -9,7 +9,7 @@
 //------------------------------------------------
 #include "../common.bt"
 
-local u32 MAX_PAGES  = 4096;
+local u32 MAX_PAGES  = 1000;
 local u32 COVER_SIZE = 2048;
 
 typedef enum <u8> {
@@ -34,12 +34,12 @@ struct Mega2Header {
     u32 levelCount;
     u32 virtualXResolution;
     u32 virtualYResolution;
-    u32 virtualXBlockResolution;
-    u32 virtualYBlockResolution;
+    u32 virtualXBlockCount;
+    u32 virtualYBlockCount;
     u32 xResolution;
     u32 yResolution;
-    u32 xBlockResolution;
-    u32 yBlockResolution;
+    u32 xBlockCount;
+    u32 yBlockCount;
     u32 gridLog2;
     u32 quadtreeLevelCount;
     u64 pointerOffset;
@@ -52,11 +52,11 @@ struct Mega2Header {
 };
 
 struct Mega2Level {
-    u32 xBlockOffset;
-    u32 yBlockOffset;
+    u32 xBlockIndex;
+    u32 yBlockIndex;
     u32 xBlockCount;
     u32 yBlockCount;
-    u32 quadtreeOffset;
+    u32 quadtreeIndex;
     u32 quadtreeCount;
 };
 
@@ -87,7 +87,7 @@ struct HdpPage {
     u8 specular [header.specularSize];
     u8 lightmap [header.lightmapSize];
     u8 unused   [header.unusedSize];
-    u8 colorMask[header.colormaskSize];
+    u8 colormask[header.colormaskSize];
 
     if ((header.zeroFlags & HDP_ZERO_COVER) == 0) {
         u8 cover[COVER_SIZE];
