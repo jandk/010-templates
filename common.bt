@@ -1,0 +1,76 @@
+#ifndef COMMON_H
+#define COMMON_H
+
+typedef byte   i8;
+typedef ubyte  u8;
+typedef short  i16;
+typedef ushort u16;
+typedef int    i32;
+typedef uint   u32;
+typedef int64  i64;
+typedef uint64 u64;
+typedef hfloat f16;
+typedef float  f32;
+typedef double f64;
+
+typedef ubyte bool8;
+
+typedef struct {
+    u32 size;
+    if (size > 0) {
+        char value[size];
+    }
+} PStr32<read=Str("%s", size > 0 ? this.value : "")>;
+
+typedef struct {
+    string value;
+} CStr<read=this.value>;
+
+typedef struct {
+    f32 x;
+    f32 y;
+} Vec2 <read=Str("(%.6f, %.6f)", x, y)>;
+
+typedef struct {
+    f32 x;
+    f32 y;
+    f32 z;
+} Vec3 <read=Str("(%.6f, %.6f, %.6f)", x, y, z)>;
+
+typedef struct {
+    f32 x;
+    f32 y;
+    f32 z;
+    f32 w;
+} Vec4 <read=Str("(%.6f, %.6f, %.6f, %.6f)", x, y, z, w)>;
+
+struct Mat3x3 {
+    Vec3 columns[3];
+};
+
+struct Mat3x4 {
+    Vec4 rows[3];
+};
+
+struct AABB {
+    Vec3 min;
+    Vec3 max;
+};
+
+struct GeometryDiskLayout {
+    u32 compression;
+    u32 uncompressedSize;
+    u32 compressedSize;
+    u32 offset;
+};
+
+struct GeometryMemoryLayout {
+    u32 combinedVertexMask;
+    u32 size;
+    u32 numVertexStreams;
+    u32 vertexMasks[numVertexStreams];
+    u32 vertexOffsets[numVertexStreams];
+    u32 indexOffset;
+};
+
+#endif // COMMON_H

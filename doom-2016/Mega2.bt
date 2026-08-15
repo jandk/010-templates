@@ -1,0 +1,113 @@
+//------------------------------------------------
+//      File: Mega2.bt
+//   Authors: JanDK
+//   Version: 0.2
+//   Purpose: Template for .mega2 MegaTexture containers.
+//  Category: Archive
+// File Mask: *.mega2
+//  ID Bytes: 21 BB 3F A6
+//------------------------------------------------
+#include "../common.bt"
+
+local u32 MAX_PAGES  = 4096;
+local u32 COVER_SIZE = 2048;
+
+typedef enum <u8> {
+    HDP_COLORMASK_LZ4 = 0x04,
+    HDP_UNPACK_COVER  = 0x08,
+} Mega2PageFlags <edit=flags>;
+
+typedef enum <u8> {
+    HDP_ZERO_DIFFUSE   = 0x01,
+    HDP_ZERO_SPECULAR  = 0x02,
+    HDP_ZERO_LIGHTMAP  = 0x04,
+    HDP_ZERO_UNUSED    = 0x10,
+    HDP_ZERO_COVER     = 0x20,
+    HDP_ZERO_COLORMASK = 0x40,
+    HDP_ALT_TRANSCODE  = 0x80,
+} Mega2ZeroFlags <edit=flags>;
+
+struct Mega2Header {
+    u32 magic;
+    u32 version;
+    u32 unknown08;
+    u32 levelCount;
+    u32 virtualXResolution;
+    u32 virtualYResolution;
+    u32 virtualXBlockResolution;
+    u32 virtualYBlockResolution;
+    u32 xResolution;
+    u32 yResolution;
+    u32 xBlockResolution;
+    u32 yBlockResolution;
+    u32 gridLog2;
+    u32 quadtreeLevelCount;
+    u64 pointerOffset;
+    u64 quadtreeOffset;
+    u32 pointerCount;
+    u32 quadtreeCount;
+
+    Assert(magic == 0xA63FBB21);
+    Assert(version == 2);
+};
+
+struct Mega2Level {
+    u32 xBlockOffset;
+    u32 yBlockOffset;
+    u32 xBlockCount;
+    u32 yBlockCount;
+    u32 quadtreeOffset;
+    u32 quadtreeCount;
+};
+
+struct Mega2Entry {
+    u64 offset;
+    u64 length;
+};
+
+struct HdpHeader {
+    BigEndian();
+    u8  qualityDiffuse;
+    u8  qualitySpecular;
+    u8  qualityLightmap;
+    Mega2PageFlags flags;
+    u16 diffuseSize;
+    u16 specularSize;
+    u16 lightmapSize;
+    u16 colormaskSize;
+    u16 unusedSize;
+    Mega2ZeroFlags zeroFlags;
+    u8  coverFill;
+};
+
+struct HdpPage {
+    BigEndian();
+    HdpHeader header;
+    u8 diffuse  [header.diffuseSize];
+    u8 specular [header.specularSize];
+    u8 lightmap [header.lightmapSize];
+    u8 unused   [header.unusedSize];
+    u8 colorMask[header.colormaskSize];
+
+    if ((header.zeroFlags & HDP_ZERO_COVER) == 0) {
+        u8 cover[COVER_SIZE];
+    }
+};
+
+LittleEndian();
+Mega2Header header                            <style=sHeading1>;
+Mega2Level  levels[header.quadtreeLevelCount] <style=sHeading2>;
+
+FSeek(header.quadtreeOffset);
+i32 quadtree[header.quadtreeCount] <style=sHeading3>;
+
+FSeek(header.pointerOffset);
+Mega2Entry pointers[header.pointerCount] <style=sHeading4>;
+
+local u32 pageCount = Min(header.pointerCount, MAX_PAGES);
+for (local u32 i = 0; i < pageCount; i++) {
+    if (pointers[i].length > 0) {
+        FSeek(pointers[i].offset);
+        HdpPage pages <style=sSection1>;
+    }
+}
