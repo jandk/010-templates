@@ -6,7 +6,7 @@ Binary templates (`.bt`) for [010 Editor](https://www.sweetscape.com/010editor/)
 
 Point 010 Editor at this repo so templates load without copying them around:
 
-**Templates &rarr; Template Repository &rarr; Options** or add the `templates/`
+**Templates &rarr; Template Repository &rarr; Options** or add this repo's
 directory under **Options &rarr; Directories &rarr; Template Directories**.
 
 To run a template ad hoc: open the binary, then **Templates &rarr; Open Template**
@@ -30,3 +30,6 @@ and pick the `.bt`.
 
 - Prefer `BigEndian()` / `LittleEndian()` explicitly rather than inheriting
   whatever the last template left set.
+- Shared includes are the exception: no `File Mask` or `ID Bytes`, so 010 never
+  auto-selects them for a binary. `common.bt` holds types reused across formats
+  (strings, vectors, matrices) and is pulled in with `#include "common.bt"`.
