@@ -20,7 +20,7 @@ typedef struct {
     if (size > 0) {
         char value[size];
     }
-} PStr32<read=Str("%s", size > 0 ? this.value : "")>;
+} PStr32<read=(size > 0 ? this.value : "")>;
 
 typedef struct {
     string value;
@@ -44,33 +44,17 @@ typedef struct {
     f32 w;
 } Vec4 <read=Str("(%.6f, %.6f, %.6f, %.6f)", x, y, z, w)>;
 
-struct Mat3x3 {
+typedef struct {
     Vec3 columns[3];
-};
+} Mat3x3;
 
-struct Mat3x4 {
+typedef struct {
     Vec4 rows[3];
-};
+} Mat3x4;
 
-struct AABB {
+typedef struct {
     Vec3 min;
     Vec3 max;
-};
-
-struct GeometryDiskLayout {
-    u32 compression;
-    u32 uncompressedSize;
-    u32 compressedSize;
-    u32 offset;
-};
-
-struct GeometryMemoryLayout {
-    u32 combinedVertexMask;
-    u32 size;
-    u32 numVertexStreams;
-    u32 vertexMasks[numVertexStreams];
-    u32 vertexOffsets[numVertexStreams];
-    u32 indexOffset;
-};
+} Box3;
 
 #endif // COMMON_H
