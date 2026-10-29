@@ -20,11 +20,15 @@ typedef struct {
     if (size > 0) {
         char value[size];
     }
-} PStr32<read=(size > 0 ? this.value : "")>;
+} PStr32<read=(size > 0 ? value : "")>;
 
 typedef struct {
     string value;
-} CStr<read=this.value>;
+} CStr<read=value>;
+
+typedef struct {
+    wstring value;
+} WStr<read=value>;
 
 typedef struct {
     f32 x;
