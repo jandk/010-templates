@@ -1,0 +1,37 @@
+//------------------------------------------------
+//      File: havokShape.bt
+//   Authors: JanDK
+//   Version: 0.1
+//   Purpose: Template for havok shape resources from DOOM: Eternal.
+//           Embedded in .resources, so no file mask or id bytes.
+//  Category: Game
+//------------------------------------------------
+#include "../common.bt"
+
+LittleEndian();
+
+typedef struct {
+    char value[0x400];
+} Name <read=Str("%s", this.value)>;
+
+struct HavokShapeData {
+    u32 contentFlags;
+    u32 surfaceType;
+    u32 surfaceFlags;
+    u32 surfaceVelocityGroup;
+    f32 dynamicFriction;
+    f32 staticFriction;
+    f32 restitution;
+    u32 unkown;
+};
+
+struct HavokShape {
+    u32 shapeCount;
+    HavokShapeData shapes[shapeCount];
+
+    u32  nameCount;
+    Name names[nameCount];
+
+    u32 tagFileSize;
+    u8  tagFile[tagFileSize];
+} shape;
