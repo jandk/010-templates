@@ -1,0 +1,127 @@
+//------------------------------------------------
+//--- 010 Editor v16.0.4 Binary Template
+//
+//      File: 
+//   Authors: 
+//   Version: 
+//   Purpose: 
+//  Category: 
+// File Mask: 
+//  ID Bytes: 42 4B 48 44
+//   History: 
+//------------------------------------------------
+LittleEndian();
+#include "common.bt"
+
+local uint VERSION;
+
+typedef struct {
+    char type[4];
+    u32  size;
+} ChunkHeader <read=type, style=sHeading1>;
+
+typedef struct {
+    u32 bankGeneratorVersion;
+    VERSION = bankGeneratorVersion;
+    u32 soundBankID;
+    u32 languageID;
+    if (VERSION <= 126) {
+        u32 feedbackInBank;
+    } else if (VERSION <= 134) {
+        u16 unused;
+        u16 deviceAllocated;
+    } else {
+        u16 alignment;
+        u16 deviceAllocated;
+    }
+    u32 projectID;
+    
+    if (VERSION > 141) {
+        u32 soundBankType;
+        u8  bankHash[16];
+    }
+} AkBankHeader <style=sHeading2>;
+
+typedef enum <u16> {
+    Additive = 0,
+    Maximum  = 1,
+} AkFilterBehavior;
+
+typedef struct {
+    u32 stateFrom;
+    u32 stateTo;
+    u32 transitionTime;
+} AkStateTransition;
+
+typedef struct {
+    u32 stateGroupID;
+    u32 defaultTransitionTime;
+    u32 numTransitions;
+    AkStateTransition mapTransitions[numTransitions];
+} AkStateGroup <optimize=false>;
+
+typedef enum <uint32> {
+    Log3      = 0,
+    Sine      = 1,
+    Log1      = 2,
+    InvSCurve = 3,
+    Linear    = 4,
+    SCurve    = 5,
+    Exp1      = 6,
+    SineRecip = 7,
+    Exp3      = 8,
+    Constant  = 9,
+} AkCurveInterpolation;
+
+typedef struct {
+    f32 from;
+    f32 to;
+    AkCurveInterpolation interp;
+} AkRTPCGraphPoint;
+
+typedef struct {
+    u32 switchGroupID;
+    u32 rtpcID;
+    u8  rtpcType;
+    u32 size;
+    AkRTPCGraphPoint switchMgr[size];
+} AkSwitchGroup <optimize=false>;
+
+typedef struct {
+    if (VERSION > 140) {
+        AkFilterBehavior filterBehavior;
+    }
+    f32 volumeThreshold;
+    u16 maxNumVoicesLimitInternal;
+    if (VERSION > 126) {
+        u16 maxNumDangerousVirtVoicesLimitInternal;
+    }
+    u32 numStateGroups;
+    AkStateGroup stateGroups[numStateGroups];
+    
+    uint32 numSwitchGroups;
+    AkSwitchGroup pItems[numSwitchGroups] <optimize=false>;
+} AkGlobalSettingsChunk <style=sHeading3>;
+
+typedef struct {
+    ChunkHeader header;
+    local u64 start = FTell();
+    switch (header.type) {
+        case "BKHD":
+            AkBankHeader bankHeader;
+            break;
+        case "STMG":
+            AkGlobalSettingsChunk globalSettings;
+            break;
+        default:
+            struct {
+                u8 data[header.size];
+            } unknown <style=sData>;
+            break;
+    }
+    FSeek(start + header.size);
+} Chunk <read=header.type>;
+
+while (!FEof()) {
+    Chunk chunk;
+}

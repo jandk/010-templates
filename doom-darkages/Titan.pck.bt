@@ -1,0 +1,155 @@
+//------------------------------------------------
+//--- 010 Editor v16.0.4 Binary Template
+//
+//      File: 
+//   Authors: 
+//   Version: 
+//   Purpose: 
+//  Category: 
+// File Mask: Titan.pck
+//  ID Bytes: 41 4B 50 4B
+//   History: 
+//------------------------------------------------
+#include <../common.bt>
+
+LittleEndian();
+
+typedef struct {
+    char magic[4];   // "AKPK"
+    u32  headerSize; // everything after offset 8
+    u32  version;    // 1
+    u32  languageMapSize;
+    u32  banksTableSize;
+    u32  streamsTableSize;
+    u32  externalsTableSize;
+} PckHeader;
+
+typedef struct {
+    u32 offset;
+    u32 languageId;
+} LanguageEntry;
+
+typedef struct {
+    u32 count;
+    LanguageEntry entries[count];
+    
+    for (local int i = 0; i < count; i++) {
+        FSeek(sizeof(PckHeader) + entries[i].offset);
+        WStr languageName;
+    }
+} LanguageMap;
+
+typedef struct {
+    u32 id;
+    u32 blockSize;
+    u32 size;
+    u32 offset;
+    u32 languageId;
+} BankEntry;
+
+typedef struct {
+    u32 count;
+    BankEntry entries[count];
+} BankEntries;
+
+typedef struct {
+    char type[4];
+    u32  size;
+} RiffChunkHeader;
+
+typedef struct {
+    u32 dwBankGeneratorVersion;
+    u32 dwSoundBankID;
+    u32 dwLanguageID;
+    u16 uAlignment;
+    u16 bDeviceAllocated;
+    u32 dwProjectID;
+    u32 dwSoundBankType;
+    u8  abyBankHash[16];
+} BKHD;
+
+typedef enum <u8> {
+    HIRCType_State         = 0x1,
+    HIRCType_Sound         = 0x2,
+    HIRCType_Action        = 0x3,
+    HIRCType_Event         = 0x4,
+    HIRCType_RanSeqCntr    = 0x5,
+    HIRCType_SwitchCntr    = 0x6,
+    HIRCType_ActorMixer    = 0x7,
+    HIRCType_Bus           = 0x8,
+    HIRCType_LayerCntr     = 0x9,
+    HIRCType_Segment       = 0xA,
+    HIRCType_Track         = 0xB,
+    HIRCType_MusicSwitch   = 0xC,
+    HIRCType_MusicRanSeq   = 0xD,
+    HIRCType_Attenuation   = 0xE,
+    HIRCType_DialogueEvent = 0xF,
+    HIRCType_FxShareSet    = 0x10,
+    HIRCType_FxCustom      = 0x11,
+    HIRCType_AuxBus        = 0x12,
+    HIRCType_Lfo           = 0x13,
+    HIRCType_Envelope      = 0x14,
+    HIRCType_AudioDevice   = 0x15,
+    HIRCType_TimeMod       = 0x16,
+} HIRCType;
+
+typedef struct {
+    HIRCType type;
+    u32 size;
+    u8  data[size];
+} HIRCSection <read=EnumToString(type)>;
+
+typedef struct {
+    u32 count;
+    HIRCSection sections[count] <optimize=false>;
+} HIRC;
+
+typedef struct {
+    ushort u0;
+    ushort u1;
+    CStr name;
+} INITEntry;
+
+typedef struct {
+    uint count;
+    INITEntry entries[count] <optimize=false>;
+} INIT;
+
+typedef struct (BankEntry &entry){
+    local int start = entry.offset;
+    local int end   = entry.size + start;
+    
+    FSeek(start);
+    while (FTell() < end) {
+        RiffChunkHeader header <hidden=true>;
+        switch (header.type) {
+            case "BKHD":
+                BKHD bkhd <style=sSection1>;
+                break;
+            case "HIRC":
+                HIRC hirc <style=sSection2>;
+                break;
+            case "INIT":
+                INIT init <style=sSection3>;
+                break;
+            case "PLAT":
+                CStr plat <style=sSection3>;
+                break;
+            default:
+                Printf("Unknown type: %s\n", header.type);
+                break;
+        }
+        FSeek(startof(header) + sizeof(RiffChunkHeader) + header.size);
+    }
+} Bank;
+
+
+PckHeader header        <style=sHeading1>;
+LanguageMap languageMap <style=sHeading2>;
+BankEntries bankEntries <style=sHeading3>;
+
+struct {
+    for (local int i = 0; i < bankEntries.count; i++) {
+        Bank bank(bankEntries.entries[i]);
+    }
+} banks;
