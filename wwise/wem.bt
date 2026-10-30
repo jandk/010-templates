@@ -1,0 +1,186 @@
+//------------------------------------------------
+//--- 010 Editor v16.0.4 Binary Template
+//
+//      File: wem.bt
+//   Authors: JanDK
+//   Version: 0.1
+//   Purpose: Describes Wwise .wem files (layout from the 2019.2 SDK)
+//  Category: Audio
+// File Mask: *.wem
+//  ID Bytes: 52 49 46 46
+//------------------------------------------------
+#include "../common.bt"
+
+LittleEndian();
+
+// filled in by the fmt chunk, used to split the data chunk
+local int isVorbis = false;
+local u32 vorbisSeekTableSize = 0;
+local u32 vorbisAudioOffset = 0;
+
+enum <u16> CodecId {
+    CODEC_PCM       = 0x0001,
+    CODEC_IMA_ADPCM = 0x0002,
+    CODEC_OPUS      = 0x3040,
+    CODEC_WEM_OPUS  = 0x3041,
+    CODEC_PT_ADPCM  = 0x8311,
+    CODEC_PCM_EX    = 0xFFFE,
+    CODEC_VORBIS    = 0xFFFF,
+};
+
+enum <u32> ChunkTag {
+    TAG_FMT  = 0x20746D66, // "fmt "
+    TAG_DATA = 0x61746164, // "data"
+    TAG_CUE  = 0x20657563, // "cue "
+    TAG_LIST = 0x5453494C, // "LIST"
+    TAG_SMPL = 0x6C706D73, // "smpl"
+    TAG_JUNK = 0x4B4E554A, // "JUNK"
+    TAG_SEEK = 0x6B656573, // "seek"
+    TAG_HASH = 0x68736168, // "hash"
+    TAG_LABL = 0x6C62616C, // "labl"
+};
+
+typedef struct {
+    u32 numChannels : 8;
+    u32 configType  : 4;   // 1 = standard
+    u32 channelMask : 20;  // WAVE speaker mask
+} AkChannelConfig;
+
+// WaveFormatExtensible, 24 bytes, shared by every codec
+typedef struct {
+    CodecId         formatTag;
+    u16             channels;
+    u32             samplesPerSec;
+    u32             avgBytesPerSec;
+    u16             blockAlign;      // IMA ADPCM: 36 * channels
+    u16             bitsPerSample;
+    u16             cbSize;          // bytes after the first 18
+    u16             samplesPerBlock; // ignored by IMA ADPCM, which always uses 64
+    AkChannelConfig channelConfig;
+} WaveFormatExtensible;
+
+typedef struct {
+    u32 loopStartPacketOffset;
+    u32 loopEndPacketOffset;
+    u16 loopBeginExtra;
+    u16 loopEndExtra;
+} AkVorbisLoopInfo;
+
+// WaveFormatVorbis extra data, 42 bytes
+typedef struct {
+    u32              totalPCMFrames;
+    AkVorbisLoopInfo loopInfo;
+    u32              seekTableSize;   // seek table sits at the start of the data
+    u32              vorbisDataOffset; // first audio packet, after the setup header
+    u16              maxPacketSize;
+    u16              lastGranuleExtra;
+    u32              decodeAllocSize;
+    u32              decodeX64AllocSize;
+    u32              hashCodebook;
+    u8               blockSizes[2];   // exponents, e.g. 8 / 11
+} AkVorbisHeader;
+
+// WaveFormatOpus extra data, 12 bytes
+typedef struct {
+    u32 totalPCMFrames;
+    u32 endGranuleOffset;
+    u32 endGranulePCM;
+} AkOpusHeader;
+
+// WaveFormatOpusWEM extra data, 12 bytes
+typedef struct {
+    u32 totalPCMFrames;
+    u32 seekTableSize;
+    i16 codecDelay;
+    u8  codecVersion;
+    u8  mappingFamily;
+} AkOpusWemHeader;
+
+// Vorbis data starts with a seek table of deltas, one item per seek point
+typedef struct {
+    u16 frameDelta; // PCM frames since the previous seek point
+    u16 byteDelta;  // bytes since the previous seek point
+} AkVorbisSeekTableItem;
+
+// Wwise strips Vorbis packets down to a u16 size prefix
+typedef struct {
+    u16 size;
+    if (size > 0) {
+        u8 packet[size];
+    }
+} AkVorbisPacket;
+
+typedef struct (u32 size) {
+    WaveFormatExtensible format;
+    if (format.formatTag == CODEC_VORBIS && size >= 66) {
+        AkVorbisHeader vorbis;
+        isVorbis = true;
+        vorbisSeekTableSize = vorbis.seekTableSize;
+        vorbisAudioOffset = vorbis.vorbisDataOffset;
+    } else if (format.formatTag == CODEC_OPUS && size >= 36) {
+        AkOpusHeader opus;
+    } else if (format.formatTag == CODEC_WEM_OPUS && size >= 36) {
+        AkOpusWemHeader opusWem;
+    }
+} WaveFormat;
+
+struct Chunk;
+
+typedef struct {
+    ChunkTag tag <format=hex>;
+    u32      size;
+    local int64 start = FTell();
+    local int64 end   = start + size;
+    switch (tag) {
+        case TAG_FMT:
+            WaveFormat fmt(size);
+            break;
+        case TAG_HASH:
+            u8 hash[16];
+            break;
+        case TAG_LIST:
+            struct {
+                char  type[4];
+                Chunk chunk;
+            } list;
+            break;
+        case TAG_SEEK:
+            u16 seekTable[size / 2];
+            break;
+        case TAG_LABL:
+            struct {
+                u32 cueId;
+                string name;
+            } labl;
+            break;
+        case TAG_DATA:
+            // .snd entries keep only the header; the payload lives elsewhere
+            local int64 available = Min(size, end - start);
+            if (available > 0 && isVorbis && available >= vorbisAudioOffset) {
+                if (vorbisSeekTableSize > 0) {
+                    AkVorbisSeekTableItem seekTable[vorbisSeekTableSize / 4];
+                }
+                AkVorbisPacket setupPacket;  // up to vorbisDataOffset
+                FSeek(start + vorbisAudioOffset);
+                if (available > vorbisAudioOffset) {
+                    u8 audioPackets[available - vorbisAudioOffset];
+                }
+            } else if (available > 0) {
+                u8 data[available];
+            }
+            break;
+        default:
+            if (size > 0) {
+                u8 raw[size];
+            }
+            break;
+    }
+    FSeek(Min(start + size + (size & 1), end));
+} Chunk <read=EnumToString(tag)>;
+
+char riff[4];
+u32  riffSize;
+char wave[4];
+while (!FEof()) {
+    Chunk chunk;
+}

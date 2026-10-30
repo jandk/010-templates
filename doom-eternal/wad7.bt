@@ -1,0 +1,51 @@
+//------------------------------------------------
+//--- 010 Editor v16.0.4 Binary Template
+//
+//      File: wad7.bt
+//   Authors: JanDK
+//   Version: 0.1
+//   Purpose: Describes idStudio's wad7 files.
+//  Category: Archive
+// File Mask: *.wad7
+//  ID Bytes: CA C0 D0 07
+//------------------------------------------------
+#include "../common.bt";
+
+BigEndian();
+
+enum Comp {
+    NONE   = 0,
+    KRAKEN = 11,
+};
+
+typedef struct {
+    u32 magic;
+    u8  version;
+    u8  unknown05;
+    u64 hash;
+    u32 unknown0E;
+    u8  split;
+    u64 indexOffset;
+    u64 indexSize;
+} Header <style=sHeading1>;
+
+struct Entry {
+    LittleEndian();
+    PStr32 name;
+    BigEndian();
+    u64    offset;
+    u32    size;
+    u32    compressedSize;
+    Comp   compression;
+    time_t timestamp;
+    u64    checksum <format=hex>;
+};
+
+typedef struct {
+    u32 count;
+    Entry  entries[count] <optimize=false>;
+} Index <style=sSection1>;
+
+Header header;
+FSeek(header.indexOffset);
+Index index;

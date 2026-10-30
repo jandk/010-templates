@@ -1,0 +1,93 @@
+//------------------------------------------------
+//--- 010 Editor v16.0.4 Binary Template
+//
+//      File: soundmetadata.bt
+//   Authors: JanDK
+//   Version: 0.1
+//   Purpose: Describes Doom The Dark Ages's soundmetadata.bin
+//  Category: Misc
+// File Mask: soundmetadata.bin
+//------------------------------------------------
+#include "../common.bt"
+
+LittleEndian();
+
+typedef struct {
+    PStr32 name;
+    u32    id;
+} NameId <optimize=false>;
+
+typedef struct {
+    u32    id;
+    PStr32 name;
+} IdName <optimize=false>;
+
+typedef struct {
+    PStr32 name;
+    u32    id;
+    b8     localized;
+    PStr32 package;
+} Bank <optimize=false>;
+
+typedef struct {
+    u32 id;
+    u32 count;
+    u32 mask[count];
+} ContainerFile <optimize=false>;
+
+typedef struct {
+    PStr32        name;
+    u32           fileCount;
+    ContainerFile files[fileCount];
+} Container <optimize=false>;
+
+typedef struct {
+    u32    id;
+    PStr32 name;
+    u32    count;
+    IdName values[count];
+} Group <optimize=false>;
+
+typedef struct {
+    PStr32 language;
+    f32    duration;
+} LanguageDuration <optimize=false>;
+
+typedef struct {
+    PStr32 name;
+    u32    id;
+    f32    maxAttenuation;
+    b8     unused;
+    b8     nonLocalized;
+    b8     looping;
+    f32    duration;
+    if (!nonLocalized.value) {
+        u32 languageCount;
+        LanguageDuration languages[languageCount];
+    }
+    u32 mediaCount;
+    if (mediaCount > 0) {
+        IdName mediaIds[mediaCount];
+    }
+} Event <optimize=false>;
+
+u32 bankCount;
+Bank banks[bankCount] <style=sSection1>;
+
+u32 auxBusCount;
+IdName auxBuses[auxBusCount] <style=sSection2>;
+
+u32 rtpcCount;
+NameId rtpcs[rtpcCount] <style=sSection3>;
+
+u32 switchGroupCount;
+Group switchGroups[switchGroupCount] <style=sSection4>;
+
+u32 stateGroupCount;
+Group stateGroups[stateGroupCount] <style=sSection1>;
+
+u32 eventCount;
+Event events[eventCount] <style=sSection2>;
+
+u32 containerCount;
+Container containers[containerCount] <style=sSection3>;

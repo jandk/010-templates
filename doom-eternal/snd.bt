@@ -1,0 +1,49 @@
+//------------------------------------------------
+//--- 010 Editor v16.0.4 Binary Template
+//
+//      File: snd.bt
+//   Authors: JanDK
+//   Version: 0.1
+//   Purpose: Describes Doom Eternal's .snd archives
+//  Category: Archive
+// File Mask: *.snd
+//  ID Bytes: 06 00 00 00
+//------------------------------------------------
+#include "../common.bt"
+
+LittleEndian();
+
+enum <u16> EntryType {
+    TYPE_OPUS = 2,
+    TYPE_WEM  = 3,
+};
+
+typedef struct {
+    u64       hash;
+    u32       mediaId;
+    u32       sizeOnDisk;
+    u32       offset;
+    u32       size;
+    EntryType type;
+    u16       headerSize;
+    u32       headerOffset;
+} Entry <optimize=false>;
+
+u32   version;
+u32   indexSize;
+u32   headersSize;
+FSeek(FTell() + headersSize - 4);
+u32   entryCount;
+Entry entries[entryCount] <style=sSection2>;
+
+for (local int i = 0; i < entryCount; i++) {
+    FSeek(startof(headersSize) + 4 + entries[i].headerOffset);
+    struct WemHeader {
+        u8 header[entries[i].headerSize];
+    } header <style=sData>;
+    
+    FSeek(entries[i].offset);
+    struct WemData {
+        u8 data[entries[i].sizeOnDisk];
+    } data <style=sData>;
+}

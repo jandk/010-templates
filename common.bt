@@ -13,7 +13,20 @@ typedef hfloat f16;
 typedef float  f32;
 typedef double f64;
 
-typedef ubyte bool8;
+typedef struct {
+    u8 value;
+    Assert(value == 0 || value == 1);
+} b8 <edit=check>;
+
+typedef struct {
+    u16 value;
+    Assert(value == 0 || value == 1);
+} b16 <edit=check>;
+
+typedef struct {
+    u32 value;
+    Assert(value == 0 || value == 1);
+} b32 <edit=check>;
 
 typedef struct {
     u32 size;
