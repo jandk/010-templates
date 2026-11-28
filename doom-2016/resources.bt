@@ -1,0 +1,54 @@
+//------------------------------------------------
+//      File: resources.bt
+//   Authors: JanDK
+//   Version: 0.1
+//   Purpose: Template for .index and .pindex from DOOM (2016).
+//            The game opens gameresources.index + .resources first, then every
+//            .patch with its .pindex. The .pindex lists every resource, with
+//            fileId picking .resources or .patch, so it's all you need on a
+//            patched install.
+//  Category: Archive
+// File Mask: *.index;*.pindex
+//  ID Bytes: 05 53 45 52
+//------------------------------------------------
+#include "../common.bt"
+
+local u32 RESOURCES_MAGIC = 0x05534552; // "\x05SER"
+
+enum <u8> ResourcesFileId {
+    FILE_RESOURCES = 0, // <name>.resources
+    FILE_PATCH     = 1, // <name>.patch
+};
+
+struct ResourcesHeader {
+    BigEndian();
+    u32 magic;
+    u32 size;
+    u32 reserved[6];
+    u32 count;
+
+    Assert(magic == RESOURCES_MAGIC);
+};
+
+// Some resources span several entries with the same resourceIndex, type and name,
+// like a renderProg with its permutations and includes. Atlases are sometimes
+// listed twice with identical data.
+struct ResourcesEntry {
+    BigEndian();
+    u32 resourceIndex;
+
+    LittleEndian();
+    PStr32 typeName;
+    PStr32 resourceName;
+    PStr32 fileName;
+
+    BigEndian();
+    u64 offset;
+    u32 size;
+    u32 sizeCompressed; // raw deflate when it differs from size
+    u32 flags;          // 0 or 16, doesn't change how the data is stored
+    ResourcesFileId fileId;
+};
+
+ResourcesHeader header <style=sHeading1>;
+ResourcesEntry entries[header.count] <style=sSection1, optimize=false>;

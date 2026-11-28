@@ -1,0 +1,93 @@
+//------------------------------------------------
+//      File: image.bt
+//   Authors: JanDK
+//   Version: 0.1
+//   Purpose: Template for images (idImage, .bimage) from DOOM (2016).
+//            Also used for the decalatlas, transsortatlas and lightatlas resources.
+//            Embedded in .resources, so no file mask. No ID bytes either, the magic
+//            07 4D 49 42 comes after a timestamp, at offset 4.
+//  Category: Image
+//------------------------------------------------
+#include "../common.bt"
+
+local u32 IMAGE_MAGIC = 0x074D4942; // "\x07MIB"
+
+// textureType_t, only 2D and cubic are in use
+enum <u32> TextureType {
+    TT_2D    = 0,
+    TT_3D    = 1,
+    TT_CUBIC = 2,
+};
+
+// textureFormat_t, the values from idImage::NameWithOpts and the ones in use
+// (names from the later games' RTTI, the values match)
+enum <u32> TextureFormat {
+    FMT_NONE            = 0,
+    FMT_RGBA16F         = 2,  // $float
+    FMT_RGBA8           = 3,  // $uncompressed
+    FMT_ALPHA           = 5,  // $alpha
+    FMT_L8A8_DEPRECATED = 6,  // $luminancealpha
+    FMT_INT8_DEPRECATED = 9,  // $intensity
+    FMT_BC1             = 10,
+    FMT_BC3             = 11, // $dxt5, $ycocgdxt5, $hqcompress, $hqcompressNormal
+    FMT_BC6H_UF16       = 22, // $bc6h
+    FMT_BC7             = 23, // $bc7, decalatlas
+    FMT_BC4             = 24, // $bc4, lightatlas
+    FMT_BC5             = 25, // $bc5, transsortatlas
+};
+
+// textureFilter_t, from $nearest and $linear
+enum <u32> TextureFilter {
+    TF_LINEAR  = 0,
+    TF_NEAREST = 1,
+    TF_DEFAULT = 5, // no option given
+};
+
+// textureRepeat_t, from $clamp, $clamps, $clampt, $borderclamp and $mirror
+enum <u32> TextureRepeat {
+    TR_REPEAT       = 0,
+    TR_CLAMP        = 1,
+    TR_CLAMP_S      = 2,
+    TR_CLAMP_T      = 3,
+    TR_CLAMP_BORDER = 4,
+    TR_MIRROR       = 5,
+};
+
+// idBinaryImage::LoadFromGeneratedFile, the fields go into idImageOpts
+struct ImageHeader {
+    time_t        timestamp;
+    u32           magic;
+    TextureType   type;
+    u32           width;
+    u32           height;
+    u32           depth;
+    u32           mipCount;
+    bool8         environment; // $environment
+    TextureFormat format;
+    TextureFilter filter;
+    TextureRepeat repeat;
+    u8            pad;         // read and thrown away
+
+    Assert(magic == IMAGE_MAGIC);
+};
+
+struct ImageMip {
+    u32 mip;
+    u32 face;
+    u32 width;
+    u32 height;
+    u32 size;
+    u8  data[size] <style=sSection1>;
+};
+
+BigEndian();
+ImageHeader header <style=sHeading1>;
+
+// Every mip for each of the 6 faces of a cube map, or for each slice of a 3D texture
+local u32 numPlanes = header.mipCount;
+if (header.type == TT_CUBIC) {
+    numPlanes *= 6;
+} else if (header.type == TT_3D) {
+    numPlanes *= header.depth;
+}
+ImageMip mips[numPlanes] <style=sHeading2, optimize=false>;

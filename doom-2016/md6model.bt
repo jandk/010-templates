@@ -1,0 +1,95 @@
+//------------------------------------------------
+//      File: md6model.bt
+//   Authors: JanDK
+//   Version: 0.1
+//   Purpose: Template for skinned models (idMD6Model) from DOOM (2016).
+//            Embedded in .resources, so no file mask.
+//  Category: 3D
+//  ID Bytes: 2B 02 4D 4D
+//------------------------------------------------
+#include "common.bt"
+
+local u32 MD6_MODEL_MAGIC = 0x2B024D4D; // Version 0x2B02 in the high word
+
+struct Md6ModelHeader {
+    BigEndian();
+    u32    magic;
+    time_t timestamp;
+    time_t skelTimestamp;
+
+    Assert(magic == MD6_MODEL_MAGIC);
+
+    LittleEndian();
+    PStr32 skeleton;
+
+    BigEndian();
+    Vec3  minBoundsExpansion;
+    Vec3  maxBoundsExpansion;
+    bool8 remapForSkinning;
+
+    LittleEndian();
+    PStr32 morphSkinName;
+
+    BigEndian();
+    u16  numJointRemap;
+    u8   jointRemap[numJointRemap];
+    Box3 defaultBounds;
+    u32  numBlendShapeNames;
+
+    LittleEndian();
+    PStr32 blendShapeNames[numBlendShapeNames] <optimize=false>;
+
+    // idVec4 in memory, but only xyz is stored
+    BigEndian();
+    Vec3 morphMapBias;
+    Vec3 morphMapCompressionScale;
+    Vec3 morphMapDecompressionScale;
+};
+
+// idMD6Mesh, the vertices hold the base frame with joint indices and weights
+struct Md6Mesh {
+    LittleEndian();
+    PStr32 name;
+    PStr32 material;
+
+    BigEndian();
+    bool8 allowSkinRemapping;
+    i32   numTexCoordSets;
+    i32   numVerts;
+    i32   numTris;
+    Box3  bounds;
+
+    DrawVert verts  [numVerts]     <style=sSection1>;
+    u16      indices[numTris * 3]  <style=sSection2>;
+
+    i32 jointOffset;
+    i32 numJoints;
+    u32 checksum;
+
+    // 4 bytes per vertex: xyz offset and fraction, plus xyz normal and padding with morph normals
+    bool8 hasMorphMap;
+    if (hasMorphMap) {
+        bool8 hasMorphNormals;
+        u8 morphMap[numVerts * (hasMorphNormals ? 8 : 4)];
+    }
+
+    // The game refuses a morph map and blend shapes on the same mesh
+    i32 numBlendShapes;
+    if (numBlendShapes > 0) {
+        u8 blendShapeData[numVerts * numBlendShapes * 8];
+    }
+};
+
+Md6ModelHeader header <style=sHeading1>;
+
+BigEndian();
+u32     numMeshes                <style=sHeading2>;
+Md6Mesh meshes[numMeshes]        <style=sHeading2, optimize=false>;
+
+BigEndian();
+u32           numSourceSurfaces                 <style=sHeading3>;
+SourceSurface sourceSurfaces[numSourceSurfaces] <style=sHeading3, optimize=false>;
+
+BigEndian();
+u32 footer <style=sHeading4>;
+Assert(footer == MD6_MODEL_MAGIC);

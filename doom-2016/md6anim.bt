@@ -1,0 +1,180 @@
+//------------------------------------------------
+//      File: md6anim.bt
+//   Authors: JanDK
+//   Version: 0.1
+//   Purpose: Template for animations (idMD6Anim) from DOOM (2016).
+//            Embedded in .resources, so no file mask.
+//  Category: 3D
+//  ID Bytes: 26 02 41 4D
+//------------------------------------------------
+#include "common.bt"
+
+local u32 MD6_ANIM_MAGIC = 0x2602414D; // Version 0x2602 in the high word
+
+// idBoundsShort
+typedef struct {
+    i16 min[3];
+    i16 max[3];
+} BoundsShort;
+
+// Smallest three: bit 15 of x and y selects the dropped component, the rest maps [0, 0x7FFF] to [-1/sqrt2, 1/sqrt2]
+typedef struct {
+    u16 x;
+    u16 y;
+    u16 z;
+} PackedQuat <read=Str("%d %d %d (%d)", x & 0x7FFF, y & 0x7FFF, z & 0x7FFF, (x >> 15) | ((y >> 15) << 1))>;
+
+struct Md6AnimHeader {
+    u32    magic;
+    time_t timestamp;
+    time_t skeletonTimestamp;
+
+    Assert(magic == MD6_ANIM_MAGIC);
+
+    LittleEndian();
+    PStr32 skelName;
+
+    BigEndian();
+    BoundsShort translatedBounds;
+    BoundsShort normalizedBounds;
+    u32         size;
+};
+
+// idMD6AnimData, all offsets are relative to the start of this struct
+struct Md6AnimData {
+    u64 secondaryAnimMaps; // Pointer, zero on disk
+    u32 totalSize;
+    u16 size;
+    u16 flags;
+    u16 numFrames;
+    u16 frameRate;
+    u16 numFrameSets;
+    u16 frameSetTblOffset;
+    u16 frameSetOffsetTblOffset;
+    u16 constROffset;
+    u16 constSOffset;
+    u16 constTOffset;
+    u16 constUOffset;
+    u16 nextSize;
+    u16 jointWeightsOffset;
+    u16 pad1;
+    f32 startDelta[12];
+    f32 endDelta[12];
+    u8  pad2[8];
+};
+
+// Joint list: a count, then runs. A run is either "count joints starting at first",
+// or, with the high bit set, "count joints that aren't there".
+struct RleRun {
+    u8 count;
+    if ((count & 0x80) == 0) {
+        u8 first;
+    }
+};
+
+struct Rle {
+    u8 numJoints;
+
+    local u32 numDecoded = 0;
+    local u32 numRuns = 0;
+    while (numDecoded < numJoints) {
+        RleRun runs;
+        numDecoded += runs[numRuns].count & 0x7F;
+        numRuns++;
+    }
+};
+
+struct Md6AnimMap (i64 base) {
+    u16 constRRleOffset;
+    u16 constSRleOffset;
+    u16 constTRleOffset;
+    u16 constURleOffset;
+    u16 animRRleOffset;
+    u16 animSRleOffset;
+    u16 animTRleOffset;
+    u16 animURleOffset;
+
+    local i64 position = FTell();
+    FSeek(base + constRRleOffset); Rle constR;
+    FSeek(base + constSRleOffset); Rle constS;
+    FSeek(base + constTRleOffset); Rle constT;
+    FSeek(base + constURleOffset); Rle constU;
+    FSeek(base + animRRleOffset);  Rle animR;
+    FSeek(base + animSRleOffset);  Rle animS;
+    FSeek(base + animTRleOffset);  Rle animT;
+    FSeek(base + animURleOffset);  Rle animU;
+    FSeek(position);
+};
+
+struct Md6AnimMaps {
+    local i64 base = FTell();
+    u16 numAnimMaps;
+    u16 tableCrcs[numAnimMaps];
+
+    local u32 i;
+    for (i = 0; i < numAnimMaps; i++) {
+        Md6AnimMap animMaps(base);
+    }
+};
+
+// frameSetData_t header, offsets are relative to the start of the frame set
+struct Md6AnimFrameSet {
+    u16 firstROffset;
+    u16 firstSOffset;
+    u16 firstTOffset;
+    u16 firstUOffset;
+    u16 rangeROffset;
+    u16 rangeSOffset;
+    u16 rangeTOffset;
+    u16 rangeUOffset;
+    u16 rBitsOffset;
+    u16 sBitsOffset;
+    u16 tBitsOffset;
+    u16 uBitsOffset;
+    u16 nextROffset;
+    u16 nextSOffset;
+    u16 nextTOffset;
+    u16 nextUOffset;
+    u16 totalSize;
+    u16 frameStart;
+    u16 frameRange;
+    u8  pad[10];
+};
+
+BigEndian();
+Md6AnimHeader header <style=sHeading1>;
+
+local i64 base = FTell();
+Md6AnimData data <style=sHeading2>;
+Assert(data.totalSize == header.size);
+
+FSeek(base + 144);
+Md6AnimMaps animMaps <style=sSection1>;
+
+FSeek(base + data.frameSetTblOffset);
+u8 frameSetTbl[data.numFrames] <style=sSection2>;
+
+FSeek(base + data.frameSetOffsetTblOffset);
+u16 frameSetOffsetTbl[data.numFrameSets + 1] <style=sSection2>;
+
+local u32 f;
+for (f = 0; f < data.numFrameSets; f++) {
+    FSeek(base + frameSetOffsetTbl[f] * 16);
+    Md6AnimFrameSet frameSets <style=sSection3>;
+}
+
+// The default anims of a skeleton have no frames and no anim maps
+if (animMaps.numAnimMaps > 0) {
+    FSeek(base + data.constROffset);
+    PackedQuat constR[animMaps.animMaps[0].constR.numJoints] <style=sSection4>;
+    FSeek(base + data.constSOffset);
+    Vec3       constS[animMaps.animMaps[0].constS.numJoints] <style=sSection4>;
+    FSeek(base + data.constTOffset);
+    Vec3       constT[animMaps.animMaps[0].constT.numJoints] <style=sSection4>;
+}
+
+FSeek(base + header.size);
+u16 locomotionSize <style=sHeading3>;
+if (locomotionSize > 0) {
+    u8 locomotionInfo[locomotionSize] <style=sHeading3>;
+}

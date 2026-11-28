@@ -1,0 +1,83 @@
+//------------------------------------------------
+//      File: common.bt
+//   Authors: JanDK
+//   Version: 0.1
+//   Purpose: Types shared between the DOOM (2016) templates.
+//            Include only, so no file mask or ID bytes.
+//  Category: 3D
+//------------------------------------------------
+#ifndef DOOM2016_COMMON_H
+#define DOOM2016_COMMON_H
+
+#include "../common.bt"
+
+typedef enum <u32> {
+    VERTEX_MASK_XYZ           = 0x00001,
+    VERTEX_MASK_ST            = 0x00002,
+    VERTEX_MASK_NORMAL        = 0x00004,
+    VERTEX_MASK_COLOR         = 0x00008,
+    VERTEX_MASK_TANGENT       = 0x00010,
+    VERTEX_MASK_XYZ_SHORT     = 0x00020,
+    VERTEX_MASK_ST_SHORT      = 0x00040,
+    VERTEX_MASK_MORPH         = 0x00080,
+    VERTEX_MASK_INDEX_LONG    = 0x00100,
+    VERTEX_MASK_INDEX_STRIP   = 0x00200,
+    VERTEX_MASK_ST1           = 0x00400,
+    VERTEX_MASK_ST1_SHORT     = 0x00800,
+    VERTEX_MASK_XYZ1          = 0x01000,
+    VERTEX_MASK_MORPH_NORMAL  = 0x04000,
+    VERTEX_MASK_VMTR_TC       = 0x08000,
+    VERTEX_MASK_VMTR_SB       = 0x10000,
+    VERTEX_MASK_PACKED_INPUTS = 0x20000,
+} VertexMask <edit=flags>;
+
+// idDrawVert, the only layout in use (vertex mask 0x1801F)
+// Skinned meshes (vertex.inc, DECODE_SKIN_WEIGHTS):
+//   joints  = color[0..3], indexes jointRemap after adding the mesh jointOffset
+//   weight1 = (tangent[3] & 0x7F) / 254, the high bit is the texture polarity sign
+//   weight2 = (normal[3] >> 4) / 45
+//   weight3 = (normal[3] & 0x0F) / 60
+//   weight0 = 1 - weight1 - weight2 - weight3
+struct DrawVert {
+    Vec3 xyz;
+    Vec2 st;
+    u8   normal[4];
+    u8   tangent[4];
+    u8   color[4];
+    Vec2 vmtrTc;
+    u16  vmtrSb[4];  // [0] indexes the patch materials of the surface
+};
+
+// idTriangles, as read by idTriangles::ReadFromFile (big endian)
+struct Triangles {
+    BigEndian();
+    u32        numVerts;
+    u32        numIndices;
+    VertexMask vertexMask;
+    Vec3       xyzScale;
+    Vec3       xyzBias;
+    Vec2       stScale;
+    Vec2       stBias;
+
+    Assert(vertexMask == 0x1801F);
+
+    DrawVert verts  [numVerts]   <style=sSection1>;
+    u16      indices[numIndices] <style=sSection2>;
+
+    Box3 bounds;
+    i32  detailOffset;
+};
+
+// sourceSurface_t, where the source surfaces ended up after merging.
+// Written after the surfaces of static models and the meshes of MD6 models.
+struct SourceSurface {
+    LittleEndian();
+    PStr32 material;
+
+    BigEndian();
+    i32 renderSurface;
+    i32 firstVertex;
+    i32 lastVertex;
+};
+
+#endif // DOOM2016_COMMON_H

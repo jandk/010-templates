@@ -1,0 +1,65 @@
+//------------------------------------------------
+//      File: staticmodel.bt
+//   Authors: JanDK
+//   Version: 0.3
+//   Purpose: Template for static models (idStaticModel) from DOOM (2016).
+//            Embedded in .resources, so no file mask.
+//  Category: 3D
+//  ID Bytes: 1B 4C 4D 42
+//------------------------------------------------
+#include "common.bt"
+
+// The game rejects anything outside this range as "bad magic"
+local u8 STATIC_MODEL_MIN_VERSION = 0x1A;
+local u8 STATIC_MODEL_MAX_VERSION = 0x1B;
+
+// Big endian 0x..4C4D42, so the version comes first
+typedef struct {
+    u8   version;
+    char magic[3];
+
+    Assert(magic == "LMB");
+    Assert(version >= STATIC_MODEL_MIN_VERSION && version <= STATIC_MODEL_MAX_VERSION);
+} StaticModelMagic <read=Str("%s %d", magic, version)>;
+
+struct StaticModelHeader {
+    StaticModelMagic magic;
+    time_t           sourceTimeStamp;
+    u32              numSurfaces;
+};
+
+// The version of the previous magic decides if the checksum is there
+struct StaticModelSurface (u8 version) {
+    LittleEndian();
+    PStr32 material;
+
+    BigEndian();
+    if (version > 0x1A) {
+        u32 materialChecksum;
+    }
+    i32 materialNum;
+    i32 binaryModelId;
+    u32 numPatchMaterials;
+
+    LittleEndian();
+    PStr32 patchMaterials[numPatchMaterials] <optimize=false>;
+
+    BigEndian();
+    Triangles geometry;
+
+    StaticModelMagic footer;
+};
+
+BigEndian();
+StaticModelHeader header <style=sHeading1>;
+
+local u8 version = header.magic.version;
+local u32 i;
+for (i = 0; i < header.numSurfaces; i++) {
+    StaticModelSurface surfaces(version) <style=sHeading2>;
+    version = surfaces[i].footer.version;
+}
+
+BigEndian();
+u32 numSourceSurfaces <style=sHeading3>;
+SourceSurface sourceSurfaces[numSourceSurfaces] <style=sHeading3, optimize=false>;

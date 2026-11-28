@@ -1,0 +1,102 @@
+//------------------------------------------------
+//      File: Md6Skl.bt
+//   Authors: JanDK
+//   Version: 0.1
+//   Purpose: Template for MD6 skeletons from DOOM (2016).
+//           Embedded in .resources, so no file mask.
+//  Category: 3D
+//  ID Bytes: 0E 02 53 4D
+//------------------------------------------------
+#include "../common.bt"
+
+local u32 MD6_SKEL_MAGIC  = 0x0E02534D; // Version 0x0E02 in the high word
+local u32 MAX_WEIGHT_SETS = 8;
+
+struct Md6SkelHeader {
+    u32    magic;
+    time_t timestamp;
+    u32    dataSize;
+
+    Assert(magic == MD6_SKEL_MAGIC);
+};
+
+struct Md6SkelData {
+    u16 size;
+    u16 numJoints;
+    u16 numUserChannels;
+    u16 parentTblCrc;
+    u16 basePoseOffset;
+    u16 inverseBasePoseOffset;
+    u16 parentTblOffset;
+    u16 jointHandleTblOffset;
+    u16 userChannelHandleTblOffset;
+    u16 jointWeightOffsets[MAX_WEIGHT_SETS];
+    u16 userWeightOffsets[MAX_WEIGHT_SETS];
+    u8  pad[14];
+};
+
+struct Md6SkelWeightSet (u32 count) {
+    u8 weights[count];
+};
+
+BigEndian();
+Md6SkelHeader header <style=sHeading1>;
+
+local i64 base = FTell();
+Md6SkelData data <style=sHeading2>;
+Assert(data.size == header.dataSize);
+
+// All multiples of 8 because SIMD (or GPU)
+local u32 numJoints8       = (data.numJoints       + 7) & ~7;
+local u32 numUserChannels8 = (data.numUserChannels + 7) & ~7;
+
+FSeek(base + data.basePoseOffset);
+Vec4 rotations   [numJoints8] <style=sSection1>;
+Vec3 scales      [numJoints8] <style=sSection1>;
+Vec3 translations[numJoints8] <style=sSection1>;
+if (numUserChannels8 > 0) {
+    f32 userChannelValues[numUserChannels8] <style=sSection1>;
+}
+
+FSeek(base + data.parentTblOffset);
+i16 parentTable[numJoints8] <style=sSection2>;
+
+FSeek(base + data.jointHandleTblOffset);
+u16 jointHandleTable[numJoints8] <style=sSection2>;
+
+if (numUserChannels8 > 0) {
+    FSeek(base + data.userChannelHandleTblOffset);
+    u16 userChannelHandleTable[numUserChannels8] <style=sSection2>;
+}
+
+local u32 i;
+for (i = 0; i < MAX_WEIGHT_SETS; i++) {
+    if (data.jointWeightOffsets[i] + numJoints8 <= data.userWeightOffsets[0]) {
+        FSeek(base + data.jointWeightOffsets[i]);
+        Md6SkelWeightSet jointWeightSets(numJoints8) <style=sSection3>;
+    }
+}
+for (i = 0; i < MAX_WEIGHT_SETS && numUserChannels8 > 0; i++) {
+    if (data.userWeightOffsets[i] + numUserChannels8 <= data.inverseBasePoseOffset) {
+        FSeek(base + data.userWeightOffsets[i]);
+        Md6SkelWeightSet userWeightSets(numUserChannels8) <style=sSection3>;
+    }
+}
+
+FSeek(base + data.inverseBasePoseOffset);
+Mat3x4 inverseBasePoses[numJoints8] <style=sSection4>;
+
+FSeek(base + header.dataSize);
+LittleEndian();
+PStr32 jointNames[numJoints8] <style=sHeading3, optimize=false>;
+if (numUserChannels8 > 0) {
+    PStr32 userChannelNames[numUserChannels8] <style=sHeading3, optimize=false>;
+}
+
+BigEndian();
+if (numUserChannels8 > 0) {
+    f32 userChannelValuesOverride[numUserChannels8] <style=sHeading4>;
+}
+
+u32 footer <style=sHeading4>;
+Assert(footer == MD6_SKEL_MAGIC);
